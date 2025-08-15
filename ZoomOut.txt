@@ -1,0 +1,156 @@
+// ========================================
+// TRIGGER 4: GUARANTEED VISIBLE ZOOM OUT
+// ========================================
+// Paste this into your zoom out trigger
+
+console.log("🔴 Starting guaranteed visible zoom out");
+
+var backgroundImage = document.getElementById("uniqueDomId-102");
+var highlightRect = document.querySelector("[data-model-id='5jf3JHy0VlX']");
+var pointingHand = document.querySelector("[data-model-id='5q7G4oanuGO']");
+var hotspot = document.querySelector("[data-model-id='5uoiFmgQwiu']");
+
+// Kill any running animations
+gsap.killTweensOf([backgroundImage, highlightRect, pointingHand, hotspot]);
+console.log("🔪 Killed all running animations");
+
+// ----------------------------------------
+// GUARANTEED BACKGROUND RESTORE
+// ----------------------------------------
+
+if (backgroundImage) {
+    console.log("🔧 Restoring background");
+    
+    gsap.set(backgroundImage, {
+        clearProps: "transform,scale,scaleX,scaleY,rotation,x,y,transformOrigin"
+    });
+    
+    // Try multiple restoration methods
+    var bgTransformToUse = window.originalBgTransform;
+    if (window.trueInitialState && window.trueInitialState["uniqueDomId-102"]) {
+        var bgState = window.trueInitialState["uniqueDomId-102"];
+        bgTransformToUse = bgState.svgTransform || bgState.transform || window.originalBgTransform;
+    }
+    
+    if (bgTransformToUse) {
+        if (backgroundImage.hasAttribute("transform")) {
+            backgroundImage.setAttribute("transform", bgTransformToUse);
+        } else {
+            backgroundImage.style.transform = bgTransformToUse;
+        }
+        console.log("✅ Background restored");
+    }
+}
+
+// ----------------------------------------
+// GUARANTEED OVERLAY RESTORE
+// ----------------------------------------
+
+var overlayElements = [
+    { element: highlightRect, name: "rectangle", id: "5jf3JHy0VlX", guaranteedX: 489, guaranteedY: 21 },
+    { element: pointingHand, name: "hand", id: "5q7G4oanuGO", guaranteedX: 482, guaranteedY: 38 },
+    { element: hotspot, name: "hotspot", id: "5uoiFmgQwiu", guaranteedX: 489, guaranteedY: 22 }
+];
+
+overlayElements.forEach(function(item) {
+    if (item.element) {
+        console.log("🔧 Guaranteeing visibility for", item.name);
+        
+        var useInitialTransform = false;
+        
+        // Try to use saved transforms from zoom in first
+        var savedTransformVar = "original" + item.name.charAt(0).toUpperCase() + item.name.slice(1) + "Transform";
+        
+        if (window[savedTransformVar] && window[savedTransformVar] !== "") {
+            console.log("  📂 Found saved zoom transform for", item.name + ":", window[savedTransformVar]);
+            
+            gsap.set(item.element, {
+                clearProps: "transform,scale,scaleX,scaleY,rotation,x,y,transformOrigin"
+            });
+            
+            item.element.style.transform = window[savedTransformVar];
+            useInitialTransform = true;
+            console.log("  ✅ Using saved zoom transform for", item.name);
+        }
+        // Try initial state if no saved transform
+        else if (window.trueInitialState && window.trueInitialState[item.id]) {
+            var state = window.trueInitialState[item.id];
+            
+            if (state.transform && state.transform !== "") {
+                gsap.set(item.element, {
+                    clearProps: "transform,scale,scaleX,scaleY,rotation,x,y,transformOrigin"
+                });
+                
+                item.element.style.transform = state.transform;
+                useInitialTransform = true;
+                console.log("  ✅ Using initial transform for", item.name);
+            }
+        }
+        
+        if (!useInitialTransform) {
+            // No transform - use guaranteed positioning
+            console.log("  🎯 Using guaranteed positioning for", item.name + ":", item.guaranteedX, item.guaranteedY);
+            
+            gsap.set(item.element, {
+                x: item.guaranteedX,
+                y: item.guaranteedY,
+                scaleX: 1,
+                scaleY: 1,
+                rotation: 0,
+                transformOrigin: "center center",
+                opacity: 1,
+                visibility: "visible"
+            });
+        }
+        
+        // Force visibility
+        item.element.style.opacity = "1";
+        item.element.style.visibility = "visible";
+        item.element.style.display = "";
+        
+        console.log("  ✅", item.name, "guaranteed visible");
+    }
+});
+
+// Reset system state
+window.isZoomedIn = false;
+window.panSystemReady = false;
+window.overlayVisualOffsets = null;
+window.backgroundVisualRef = null;
+window.actualViewport = null;
+window.panLimits = null; // Clear pan limits
+
+console.log("✅ GUARANTEED VISIBLE ZOOM OUT COMPLETE");
+
+// Final verification with correction
+setTimeout(function() {
+    console.log("🔍 FINAL VERIFICATION WITH CORRECTION:");
+    
+    overlayElements.forEach(function(item) {
+        if (item.element) {
+            var bounds = item.element.getBoundingClientRect();
+            var isVisible = bounds.width > 0 && bounds.height > 0;
+            
+            console.log("  " + item.name + ":", isVisible ? "VISIBLE" : "HIDDEN", 
+                       "at", bounds.left.toFixed(1), bounds.top.toFixed(1));
+            
+            if (!isVisible) {
+                console.log("  ⚠️ CORRECTING HIDDEN ELEMENT:", item.name);
+                
+                gsap.set(item.element, {
+                    x: item.guaranteedX,
+                    y: item.guaranteedY,
+                    scaleX: 1,
+                    scaleY: 1,
+                    opacity: 1,
+                    visibility: "visible"
+                });
+                
+                item.element.style.display = "";
+                console.log("  ✅ CORRECTION APPLIED - forced to", item.guaranteedX, item.guaranteedY);
+            }
+        }
+    });
+    
+    console.log("🎯 Ready for next zoom cycle - all elements guaranteed visible");
+}, 150);

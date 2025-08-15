@@ -1,0 +1,910 @@
+// ========================================
+// COMPLETE ZOOM WITH VISUAL BOUNDARY DIAGNOSTIC + CORRECTION
+// ========================================
+
+console.log("🔴 Starting zoom with TRUE CONTENT boundary calculation fix + Visual Diagnostic");
+
+// Find all elements
+var backgroundImage = document.getElementById("uniqueDomId-102");
+var highlightRect = document.querySelector("[data-model-id='5jf3JHy0VlX']");
+var pointingHand = document.querySelector("[data-model-id='5q7G4oanuGO']");
+var hotspot = document.querySelector("[data-model-id='5uoiFmgQwiu']");
+
+if (!backgroundImage) {
+    console.error("❌ Background image not found");
+    return;
+}
+
+// Save original transforms for restoration
+var bgComputedStyle = window.getComputedStyle(backgroundImage);
+var bgTransform = bgComputedStyle.transform;
+
+if (backgroundImage.hasAttribute("transform")) {
+    window.originalBgTransform = backgroundImage.getAttribute("transform");
+} else {
+    window.originalBgTransform = bgTransform !== "none" ? bgTransform : "";
+}
+console.log("🔧 Saved original background transform:", window.originalBgTransform);
+
+// Save overlay transforms
+[
+    {element: pointingHand, name: "hand"},
+    {element: highlightRect, name: "rectangle"}, 
+    {element: hotspot, name: "hotspot"}
+].forEach(function(item) {
+    if (item.element) {
+        var transform = window.getComputedStyle(item.element).transform;
+        window["original" + item.name.charAt(0).toUpperCase() + item.name.slice(1) + "Transform"] = 
+            transform !== "none" ? transform : "";
+        console.log("🔧 Saved original", item.name, "transform:", transform);
+    }
+});
+
+console.log("✅ Saved original transforms");
+
+// AUTOMATIC SCALE PARSING
+function parseScaleFromTransform(transformString) {
+    if (!transformString || transformString === "" || transformString === "none") {
+        return { scaleX: 1, scaleY: 1 };
+    }
+    
+    // Try to parse scale(x, y) format first
+    var scaleMatch = transformString.match(/scale\(([^,]+)(?:,\s*([^)]+))?\)/);
+    if (scaleMatch) {
+        var scaleX = parseFloat(scaleMatch[1]);
+        var scaleY = scaleMatch[2] ? parseFloat(scaleMatch[2]) : scaleX;
+        console.log("📐 Parsed scale() format:", scaleX, scaleY);
+        return { scaleX: scaleX, scaleY: scaleY };
+    }
+    
+    // Try to parse matrix(a, b, c, d, e, f) format
+    var matrixMatch = transformString.match(/matrix\(([^,]+),\s*([^,]+),\s*([^,]+),\s*([^,]+),\s*([^,]+),\s*([^)]+)\)/);
+    if (matrixMatch) {
+        var scaleX = parseFloat(matrixMatch[1]); // a value = scaleX
+        var scaleY = parseFloat(matrixMatch[4]); // d value = scaleY
+        console.log("📐 Parsed matrix() format:", scaleX, scaleY);
+        return { scaleX: scaleX, scaleY: scaleY };
+    }
+    
+    console.log("📐 Unable to parse transform, using default scale 1,1");
+    return { scaleX: 1, scaleY: 1 };
+}
+
+// Parse background scale automatically
+var bgScale = parseScaleFromTransform(window.originalBgTransform);
+var bgCurrentScale = bgScale.scaleX;
+var bgCurrentScaleY = bgScale.scaleY;
+
+console.log("✅ Background current scales:", bgCurrentScale, bgCurrentScaleY);
+
+// Calculate target zoom coordinates
+var targetPercentX = 41.91304347826087;
+var targetPercentY = 3.2558138162060053;
+
+console.log("🎯 Target percentages:", targetPercentX + "%", targetPercentY + "%");
+
+var bgBounds = backgroundImage.getBoundingClientRect();
+console.log("📏 Background bounds:", bgBounds.left, bgBounds.top, bgBounds.width, bgBounds.height);
+
+var globalTargetX = bgBounds.left + (bgBounds.width * targetPercentX / 100);
+var globalTargetY = bgBounds.top + (bgBounds.height * targetPercentY / 100);
+
+console.log("🎯 Global target coordinates:", globalTargetX, globalTargetY);
+
+// Find all elements that need zoom transforms
+var elements = [
+    {element: backgroundImage, type: "dom", id: "uniqueDomId-102"},
+    {element: highlightRect, type: "model", id: "5jf3JHy0VlX"},
+    {element: pointingHand, type: "model", id: "5q7G4oanuGO"},
+    {element: hotspot, type: "model", id: "5uoiFmgQwiu"}
+].filter(item => item.element);
+
+console.log("📋 Elements found:", elements.length);
+
+// Calculate transform origins for each element automatically
+elements.forEach(function(item) {
+    var bounds = item.element.getBoundingClientRect();
+    console.log("📍 Found element", item.id, "(" + item.type + "):", 
+               bounds.left, bounds.top, bounds.width, bounds.height);
+    
+    var originX = ((globalTargetX - bounds.left) / bounds.width) * 100;
+    var originY = ((globalTargetY - bounds.top) / bounds.height) * 100;
+    
+    console.log("🔍 Element", item.id, "calculated origin:", originX.toFixed(2) + "%", originY.toFixed(2) + "%");
+    
+    item.originX = originX;
+    item.originY = originY;
+    item.bounds = bounds;
+});
+
+// Apply zoom transforms with animations
+var zoomScale = 2;
+
+elements.forEach(function(item) {
+    if (item.type === "model") {
+        console.log("⚙️ Model element handling for:", item.id);
+        
+        gsap.set(item.element, {
+            transformOrigin: item.originX + "% " + item.originY + "%"
+        });
+        
+        gsap.to(item.element, {
+            scaleX: zoomScale,
+            scaleY: zoomScale,
+            duration: 1,
+            ease: "power2.inOut",
+            onComplete: function() {
+                console.log("✅", item.id, "animation complete");
+            }
+        });
+    } else if (item.type === "dom") {
+        gsap.set(item.element, {
+            transformOrigin: item.originX + "% " + item.originY + "%"
+        });
+        
+        var finalScaleX = bgCurrentScale * zoomScale;
+        var finalScaleY = bgCurrentScaleY * zoomScale;
+        
+        console.log("🎯 Background final scales:", finalScaleX, finalScaleY);
+        
+        gsap.to(item.element, {
+            scaleX: finalScaleX,
+            scaleY: finalScaleY,
+            duration: 1,
+            ease: "power2.inOut",
+            onComplete: function() {
+                console.log("✅", item.id, "animation complete");
+                
+                // SETUP TRUE CONTENT BOUNDARY MEASUREMENT AFTER ANIMATION
+                setTimeout(function() {
+                    console.log("🚀 SETTING UP TRUE CONTENT PANNING SYSTEM");
+                    
+                    // ----------------------------------------
+                    // STEP 1: Get current GSAP positions (our starting reference)
+                    // ----------------------------------------
+                    
+                    var currentBackgroundX = gsap.getProperty(backgroundImage, "x") || 0;
+                    var currentBackgroundY = gsap.getProperty(backgroundImage, "y") || 0;
+                    
+                    window.backgroundVisualRef = {
+                        x: currentBackgroundX,
+                        y: currentBackgroundY
+                    };
+                    
+                    console.log("📍 Background starting GSAP position:", 
+                               window.backgroundVisualRef.x.toFixed(1), 
+                               window.backgroundVisualRef.y.toFixed(1));
+                    
+                    // ----------------------------------------
+                    // STEP 2: Calculate PURE GSAP offsets for elements
+                    // ----------------------------------------
+                    
+                    window.overlayVisualOffsets = {};
+                    
+                    var overlayElements = [
+                        {id: "5jf3JHy0VlX", name: "rectangle"},
+                        {id: "5q7G4oanuGO", name: "hand"},
+                        {id: "5uoiFmgQwiu", name: "hotspot"}
+                    ];
+                    
+                    overlayElements.forEach(function(item) {
+                        var element = document.querySelector("[data-model-id='" + item.id + "']");
+                        if (element) {
+                            var currentElementX = gsap.getProperty(element, "x") || 0;
+                            var currentElementY = gsap.getProperty(element, "y") || 0;
+                            
+                            // Calculate PURE GSAP offset (no coordinate system conversion)
+                            var gsapOffsetX = currentElementX - currentBackgroundX;
+                            var gsapOffsetY = currentElementY - currentBackgroundY;
+                            
+                            window.overlayVisualOffsets[item.id] = {
+                                x: gsapOffsetX,
+                                y: gsapOffsetY
+                            };
+                            
+                            console.log("✅ Element", item.id, "PURE GSAP setup:");
+                            console.log("  Current GSAP position:", currentElementX.toFixed(1), currentElementY.toFixed(1));
+                            console.log("  PURE GSAP offset:", gsapOffsetX.toFixed(1), gsapOffsetY.toFixed(1));
+                        }
+                    });
+                    
+                    // ----------------------------------------
+                    // STEP 3: INITIAL BOUNDARY CALCULATION
+                    // ----------------------------------------
+                    
+                    setTimeout(function() {
+                        console.log("🔧 INITIAL BOUNDARY CALCULATION");
+                        
+                        var viewportWidth = window.innerWidth;
+                        var viewportHeight = window.innerHeight;
+                        var currentGsapX = gsap.getProperty(backgroundImage, "x") || 0;
+                        var currentGsapY = gsap.getProperty(backgroundImage, "y") || 0;
+                        
+                        // Use the alternative calculation from before (based on observed missing content)
+                        var knownMissingScaledLeft = 240;
+                        var knownMissingScaledRight = 222;
+                        var knownMissingScaledTop = 80;
+                        var knownMissingScaledBottom = 14;
+                        
+                        var currentBounds = backgroundImage.getBoundingClientRect();
+                        var elementLeft = currentBounds.left;
+                        var elementTop = currentBounds.top;
+                        
+                        var alternativeTrueLeft = elementLeft - knownMissingScaledLeft;
+                        var alternativeTrueRight = (elementLeft + currentBounds.width) + knownMissingScaledRight;
+                        var alternativeTrueTop = elementTop - knownMissingScaledTop;
+                        var alternativeTrueBottom = (elementTop + currentBounds.height) + knownMissingScaledBottom;
+                        
+                        var altGsapForLeftBoundary = currentGsapX + (0 - alternativeTrueLeft);
+                        var altGsapForRightBoundary = currentGsapX + (viewportWidth - alternativeTrueRight);
+                        var altGsapForTopBoundary = currentGsapY + (0 - alternativeTrueTop);
+                        var altGsapForBottomBoundary = currentGsapY + (viewportHeight - alternativeTrueBottom);
+                        
+                        console.log("📊 INITIAL BOUNDARY CALCULATION:");
+                        console.log("  Left boundary GSAP X:", altGsapForLeftBoundary.toFixed(1));
+                        console.log("  Right boundary GSAP X:", altGsapForRightBoundary.toFixed(1));
+                        console.log("  Top boundary GSAP Y:", altGsapForTopBoundary.toFixed(1));
+                        console.log("  Bottom boundary GSAP Y:", altGsapForBottomBoundary.toFixed(1));
+                        
+                        // Store initial boundaries (these will be corrected by diagnostic)
+                        window.edgeAlignmentPositions = {
+                            leftEdge: altGsapForLeftBoundary,
+                            rightEdge: altGsapForRightBoundary,
+                            topEdge: altGsapForTopBoundary,
+                            bottomEdge: altGsapForBottomBoundary
+                        };
+                        
+                        // ----------------------------------------
+                        // STEP 4: VISUAL BOUNDARY DIAGNOSTIC
+                        // ----------------------------------------
+                        
+                        window.visualBoundaryTest = function() {
+                            console.log("🔍 VISUAL BOUNDARY DIAGNOSTIC - Testing actual visual boundaries");
+                            
+                            var backgroundImage = document.getElementById("uniqueDomId-102");
+                            var viewportWidth = window.innerWidth;
+                            var viewportHeight = window.innerHeight;
+                            
+                            console.log("📊 CURRENT STATE:");
+                            console.log("  Viewport:", viewportWidth + "x" + viewportHeight);
+                            console.log("  Our calculated boundaries:");
+                            console.log("    Left:", window.edgeAlignmentPositions.leftEdge.toFixed(1));
+                            console.log("    Right:", window.edgeAlignmentPositions.rightEdge.toFixed(1));
+                            console.log("    Top:", window.edgeAlignmentPositions.topEdge.toFixed(1)); 
+                            console.log("    Bottom:", window.edgeAlignmentPositions.bottomEdge.toFixed(1));
+                            
+                            // Test LEFT boundary
+                            console.log("\n🧪 TESTING LEFT BOUNDARY:");
+                            console.log("  Moving to our calculated left boundary...");
+                            
+                            window.backgroundVisualRef.x = window.edgeAlignmentPositions.leftEdge;
+                            window.backgroundVisualRef.y = 0;
+                            
+                            gsap.set(backgroundImage, {
+                                x: window.edgeAlignmentPositions.leftEdge,
+                                y: 0
+                            });
+                            
+                            // Move overlays
+                            Object.keys(window.overlayVisualOffsets).forEach(function(elementId) {
+                                var element = document.querySelector("[data-model-id='" + elementId + "']");
+                                if (element) {
+                                    var offset = window.overlayVisualOffsets[elementId];
+                                    gsap.set(element, {
+                                        x: window.edgeAlignmentPositions.leftEdge + offset.x,
+                                        y: 0 + offset.y
+                                    });
+                                }
+                            });
+                            
+                            setTimeout(function() {
+                                var bounds = backgroundImage.getBoundingClientRect();
+                                var actualLeft = bounds.left;
+                                var actualRight = bounds.left + bounds.width;
+                                
+                                console.log("  Visual result:");
+                                console.log("    Background left edge:", actualLeft.toFixed(1) + "px");
+                                console.log("    Background right edge:", actualRight.toFixed(1) + "px");
+                                console.log("    Viewport left edge: 0px");
+                                console.log("    Viewport right edge:", viewportWidth + "px");
+                                
+                                var leftOvershoot = 0;
+                                if (Math.abs(actualLeft) > 10) {
+                                    console.log("  ❌ Left boundary is WRONG - left edge should be ~0px, is " + actualLeft.toFixed(1) + "px");
+                                    leftOvershoot = actualLeft;
+                                    console.log("    Missing content on left:", Math.abs(actualLeft).toFixed(1) + "px");
+                                } else {
+                                    console.log("  ✅ Left boundary is correct - left edge ~0px");
+                                }
+                                
+                                // Test what happens if we go past our calculated boundary
+                                console.log("\n🧪 TESTING OVERSHOOT BEYOND CALCULATED LEFT BOUNDARY:");
+                                console.log("  Moving 100px past our calculated left boundary...");
+                                
+                                var overshootPosition = window.edgeAlignmentPositions.leftEdge + 100;
+                                
+                                gsap.set(backgroundImage, {
+                                    x: overshootPosition,
+                                    y: 0
+                                });
+                                
+                                Object.keys(window.overlayVisualOffsets).forEach(function(elementId) {
+                                    var element = document.querySelector("[data-model-id='" + elementId + "']");
+                                    if (element) {
+                                        var offset = window.overlayVisualOffsets[elementId];
+                                        gsap.set(element, {
+                                            x: overshootPosition + offset.x,
+                                            y: 0 + offset.y
+                                        });
+                                    }
+                                });
+                                
+                                setTimeout(function() {
+                                    var overshootBounds = backgroundImage.getBoundingClientRect();
+                                    var overshootLeft = overshootBounds.left;
+                                    
+                                    console.log("  Overshoot result:");
+                                    console.log("    Background left edge:", overshootLeft.toFixed(1) + "px");
+                                    console.log("    Amount showing beyond viewport:", overshootLeft.toFixed(1) + "px");
+                                    
+                                    if (overshootLeft > 10) {
+                                        console.log("  🚨 OVERSHOOT CONFIRMED - Content is showing beyond left edge!");
+                                        console.log("    Our calculated boundary allows " + overshootLeft.toFixed(1) + "px of overshoot");
+                                        leftOvershoot = overshootLeft;
+                                        
+                                        // Calculate where the REAL left boundary should be
+                                        var realLeftBoundary = window.edgeAlignmentPositions.leftEdge - overshootLeft;
+                                        console.log("    REAL left boundary should be:", realLeftBoundary.toFixed(1));
+                                        console.log("    Correction needed:", overshootLeft.toFixed(1) + "px");
+                                    } else {
+                                        console.log("  ✅ No overshoot - boundary is working correctly");
+                                    }
+                                    
+                                    // Test RIGHT boundary
+                                    setTimeout(function() {
+                                        console.log("\n🧪 TESTING RIGHT BOUNDARY:");
+                                        console.log("  Moving to our calculated right boundary...");
+                                        
+                                        window.backgroundVisualRef.x = window.edgeAlignmentPositions.rightEdge;
+                                        window.backgroundVisualRef.y = 0;
+                                        
+                                        gsap.set(backgroundImage, {
+                                            x: window.edgeAlignmentPositions.rightEdge,
+                                            y: 0
+                                        });
+                                        
+                                        Object.keys(window.overlayVisualOffsets).forEach(function(elementId) {
+                                            var element = document.querySelector("[data-model-id='" + elementId + "']");
+                                            if (element) {
+                                                var offset = window.overlayVisualOffsets[elementId];
+                                                gsap.set(element, {
+                                                    x: window.edgeAlignmentPositions.rightEdge + offset.x,
+                                                    y: 0 + offset.y
+                                                });
+                                            }
+                                        });
+                                        
+                                        setTimeout(function() {
+                                            var rightBounds = backgroundImage.getBoundingClientRect();
+                                            var actualRight = rightBounds.left + rightBounds.width;
+                                            
+                                            console.log("  Visual result:");
+                                            console.log("    Background right edge:", actualRight.toFixed(1) + "px");
+                                            console.log("    Viewport right edge:", viewportWidth + "px");
+                                            
+                                            var rightOvershoot = 0;
+                                            if (Math.abs(actualRight - viewportWidth) > 10) {
+                                                console.log("  ❌ Right boundary is WRONG - right edge should be ~" + viewportWidth + "px, is " + actualRight.toFixed(1) + "px");
+                                                rightOvershoot = Math.abs(actualRight - viewportWidth);
+                                                console.log("    Missing content on right:", rightOvershoot.toFixed(1) + "px");
+                                            } else {
+                                                console.log("  ✅ Right boundary is correct - right edge ~" + viewportWidth + "px");
+                                            }
+                                            
+                                            // Test overshoot on right
+                                            console.log("\n🧪 TESTING OVERSHOOT BEYOND CALCULATED RIGHT BOUNDARY:");
+                                            console.log("  Moving 100px past our calculated right boundary...");
+                                            
+                                            var rightOvershootPosition = window.edgeAlignmentPositions.rightEdge - 100;
+                                            
+                                            gsap.set(backgroundImage, {
+                                                x: rightOvershootPosition,
+                                                y: 0
+                                            });
+                                            
+                                            Object.keys(window.overlayVisualOffsets).forEach(function(elementId) {
+                                                var element = document.querySelector("[data-model-id='" + elementId + "']");
+                                                if (element) {
+                                                    var offset = window.overlayVisualOffsets[elementId];
+                                                    gsap.set(element, {
+                                                        x: rightOvershootPosition + offset.x,
+                                                        y: 0 + offset.y
+                                                    });
+                                                }
+                                            });
+                                            
+                                            setTimeout(function() {
+                                                var rightOvershootBounds = backgroundImage.getBoundingClientRect();
+                                                var rightOvershootRight = rightOvershootBounds.left + rightOvershootBounds.width;
+                                                var rightOvershootAmount = rightOvershootRight - viewportWidth;
+                                                
+                                                console.log("  Right overshoot result:");
+                                                console.log("    Background right edge:", rightOvershootRight.toFixed(1) + "px");
+                                                console.log("    Amount beyond viewport:", rightOvershootAmount.toFixed(1) + "px");
+                                                
+                                                if (rightOvershootAmount < -10) {
+                                                    console.log("  🚨 RIGHT OVERSHOOT CONFIRMED - Content is showing beyond right edge!");
+                                                    console.log("    Our calculated boundary allows " + Math.abs(rightOvershootAmount).toFixed(1) + "px of overshoot");
+                                                    rightOvershoot = Math.abs(rightOvershootAmount);
+                                                    
+                                                    // Calculate where the REAL right boundary should be  
+                                                    var realRightBoundary = window.edgeAlignmentPositions.rightEdge + Math.abs(rightOvershootAmount);
+                                                    console.log("    REAL right boundary should be:", realRightBoundary.toFixed(1));
+                                                    console.log("    Correction needed:", Math.abs(rightOvershootAmount).toFixed(1) + "px");
+                                                } else {
+                                                    console.log("  ✅ No right overshoot - boundary is working correctly");
+                                                }
+                                                
+                                                console.log("\n🎯 BOUNDARY DIAGNOSTIC COMPLETE!");
+                                                console.log("💡 CORRECTION AMOUNTS FOUND:");
+                                                console.log("   Left overshoot: " + leftOvershoot.toFixed(1) + "px");
+                                                console.log("   Right overshoot: " + rightOvershoot.toFixed(1) + "px");
+                                                console.log("💡 Run: window.fixBoundariesBasedOnDiagnostic(" + leftOvershoot.toFixed(1) + ", " + rightOvershoot.toFixed(1) + ")");
+                                                
+                                                // Store the correction amounts for easy access
+                                                window.diagnosticResults = {
+                                                    leftOvershoot: leftOvershoot,
+                                                    rightOvershoot: rightOvershoot
+                                                };
+                                                
+                                            }, 200);
+                                        }, 200);
+                                    }, 200);
+                                }, 200);
+                            }, 200);
+                        };
+                        
+                        window.fixBoundariesBasedOnDiagnostic = function(leftOvershoot, rightOvershoot) {
+                            console.log("🔧 APPLYING BOUNDARY CORRECTIONS BASED ON DIAGNOSTIC");
+                            console.log("  Left overshoot correction:", leftOvershoot + "px");
+                            console.log("  Right overshoot correction:", rightOvershoot + "px");
+                            
+                            // Apply corrections
+                            window.edgeAlignmentPositions.leftEdge -= leftOvershoot;
+                            window.edgeAlignmentPositions.rightEdge += rightOvershoot;
+                            
+                            console.log("  Corrected boundaries:");
+                            console.log("    Left:", window.edgeAlignmentPositions.leftEdge.toFixed(1));
+                            console.log("    Right:", window.edgeAlignmentPositions.rightEdge.toFixed(1));
+                            
+                            // Recalculate pan limits
+                            var currentX = window.backgroundVisualRef.x;
+                            var currentY = window.backgroundVisualRef.y;
+                            
+                            window.panLimits = {
+                                left: Math.abs(window.edgeAlignmentPositions.leftEdge - currentX),
+                                right: Math.abs(window.edgeAlignmentPositions.rightEdge - currentX),
+                                up: Math.abs(window.edgeAlignmentPositions.topEdge - currentY),
+                                down: Math.abs(window.edgeAlignmentPositions.bottomEdge - currentY)
+                            };
+                            
+                            console.log("✅ Boundary corrections applied!");
+                            console.log("💡 Now test panning - overshoot should be eliminated!");
+                        };
+                        
+                        // Auto-fix function using stored diagnostic results
+                        window.autoFixBoundaries = function() {
+                            if (window.diagnosticResults) {
+                                window.fixBoundariesBasedOnDiagnostic(
+                                    window.diagnosticResults.leftOvershoot,
+                                    window.diagnosticResults.rightOvershoot
+                                );
+                            } else {
+                                console.log("❌ Run window.visualBoundaryTest() first to get diagnostic results");
+                            }
+                        };
+                        
+                        // ----------------------------------------
+                        // STEP 5: PREVENTIVE SNAP SYSTEM WITH SMOOTH ANIMATION
+                        // ----------------------------------------
+                        
+                        window.panWithSnapBack = function(newX, newY, direction, animate) {
+                            if (animate === undefined) animate = true;
+                            
+                            var boundedX = newX;
+                            var boundedY = newY;
+                            var snappedBack = false;
+                            var snapDetails = {
+                                horizontal: false,
+                                vertical: false,
+                                leftSnap: false,
+                                rightSnap: false,
+                                upSnap: false,
+                                downSnap: false
+                            };
+                            
+                            console.log("🔍 PREVENTIVE SNAP CHECK for " + direction + ":", newX.toFixed(1), newY.toFixed(1));
+                            console.log("  Boundaries: L=" + window.edgeAlignmentPositions.leftEdge.toFixed(1) + " R=" + window.edgeAlignmentPositions.rightEdge.toFixed(1) + " T=" + window.edgeAlignmentPositions.topEdge.toFixed(1) + " B=" + window.edgeAlignmentPositions.bottomEdge.toFixed(1));
+                            
+                            // PREVENTIVE boundary checking - don't allow movement beyond boundaries
+                            if (newX > window.edgeAlignmentPositions.leftEdge) {
+                                boundedX = window.edgeAlignmentPositions.leftEdge;
+                                snappedBack = true;
+                                snapDetails.horizontal = true;
+                                snapDetails.leftSnap = true;
+                                console.log("🚫 PREVENTED: Left boundary exceeded, clamping to", boundedX.toFixed(1));
+                            } else if (newX < window.edgeAlignmentPositions.rightEdge) {
+                                boundedX = window.edgeAlignmentPositions.rightEdge;
+                                snappedBack = true;
+                                snapDetails.horizontal = true;
+                                snapDetails.rightSnap = true;
+                                console.log("🚫 PREVENTED: Right boundary exceeded, clamping to", boundedX.toFixed(1));
+                            }
+                            
+                            if (newY > window.edgeAlignmentPositions.topEdge) {
+                                boundedY = window.edgeAlignmentPositions.topEdge;
+                                snappedBack = true;
+                                snapDetails.vertical = true;
+                                snapDetails.upSnap = true;
+                                console.log("🚫 PREVENTED: Top boundary exceeded, clamping to", boundedY.toFixed(1));
+                            } else if (newY < window.edgeAlignmentPositions.bottomEdge) {
+                                boundedY = window.edgeAlignmentPositions.bottomEdge;
+                                snappedBack = true;
+                                snapDetails.vertical = true;
+                                snapDetails.downSnap = true;
+                                console.log("🚫 PREVENTED: Bottom boundary exceeded, clamping to", boundedY.toFixed(1));
+                            }
+                            
+                            if (snappedBack) {
+                                console.log("📍 BOUNDARY PREVENTION APPLIED:");
+                                console.log("  Requested:", newX.toFixed(1), newY.toFixed(1));
+                                console.log("  Allowed:", boundedX.toFixed(1), boundedY.toFixed(1));
+                                console.log("  Snap details:", snapDetails);
+                            } else {
+                                console.log("✅ Within boundaries - movement allowed");
+                            }
+                            
+                            return {
+                                x: boundedX,
+                                y: boundedY,
+                                snapped: snappedBack,
+                                originalX: newX,
+                                originalY: newY,
+                                details: snapDetails
+                            };
+                        };
+                        
+                        // ----------------------------------------
+                        // ENHANCED PAN FUNCTIONS WITH SMOOTH ANIMATION
+                        // ----------------------------------------
+                        
+                        window.panLeft = function(amount) {
+                            if (!window.panSystemReady) {
+                                console.log("❌ Pan system not ready");
+                                return;
+                            }
+                            
+                            amount = amount || 200;
+                            var currentX = window.backgroundVisualRef.x;
+                            var currentY = window.backgroundVisualRef.y;
+                            var newX = currentX + amount;
+                            
+                            console.log("🔵 PAN LEFT:", amount + "px");
+                            console.log("  From:", currentX.toFixed(1), currentY.toFixed(1));
+                            console.log("  Requested:", newX.toFixed(1), currentY.toFixed(1));
+                            
+                            // Check boundaries first
+                            var result = window.panWithSnapBack(newX, currentY, "left", false);
+                            
+                            console.log("  Final target:", result.x.toFixed(1), result.y.toFixed(1));
+                            
+                            // Update reference immediately
+                            window.backgroundVisualRef.x = result.x;
+                            window.backgroundVisualRef.y = result.y;
+                            
+                            // Animate to final position (whether snapped or not)
+                            var backgroundImage = document.getElementById("uniqueDomId-102");
+                            gsap.to(backgroundImage, {
+                                x: result.x,
+                                y: result.y,
+                                duration: 0.4,
+                                ease: "power2.out"
+                            });
+                            
+                            // Animate overlay elements
+                            Object.keys(window.overlayVisualOffsets).forEach(function(elementId) {
+                                var element = document.querySelector("[data-model-id='" + elementId + "']");
+                                if (element) {
+                                    var offset = window.overlayVisualOffsets[elementId];
+                                    gsap.to(element, {
+                                        x: result.x + offset.x,
+                                        y: result.y + offset.y,
+                                        duration: 0.4,
+                                        ease: "power2.out"
+                                    });
+                                }
+                            });
+                            
+                            console.log("🎬 Animating to:", result.x.toFixed(1), result.y.toFixed(1));
+                            if (result.snapped) {
+                                console.log("  🔄 Movement was limited by boundary");
+                            }
+                            console.log("✅ Pan left complete");
+                            
+                            return result;
+                        };
+                        
+                        window.panRight = function(amount) {
+                            if (!window.panSystemReady) {
+                                console.log("❌ Pan system not ready");
+                                return;
+                            }
+                            
+                            amount = amount || 200;
+                            var currentX = window.backgroundVisualRef.x;
+                            var currentY = window.backgroundVisualRef.y;
+                            var newX = currentX - amount;
+                            
+                            console.log("🔵 PAN RIGHT:", amount + "px");
+                            console.log("  From:", currentX.toFixed(1), currentY.toFixed(1));
+                            console.log("  Requested:", newX.toFixed(1), currentY.toFixed(1));
+                            
+                            // Check boundaries first
+                            var result = window.panWithSnapBack(newX, currentY, "right", false);
+                            
+                            console.log("  Final target:", result.x.toFixed(1), result.y.toFixed(1));
+                            
+                            // Update reference immediately
+                            window.backgroundVisualRef.x = result.x;
+                            window.backgroundVisualRef.y = result.y;
+                            
+                            // Animate to final position (whether snapped or not)
+                            var backgroundImage = document.getElementById("uniqueDomId-102");
+                            gsap.to(backgroundImage, {
+                                x: result.x,
+                                y: result.y,
+                                duration: 0.4,
+                                ease: "power2.out"
+                            });
+                            
+                            // Animate overlay elements
+                            Object.keys(window.overlayVisualOffsets).forEach(function(elementId) {
+                                var element = document.querySelector("[data-model-id='" + elementId + "']");
+                                if (element) {
+                                    var offset = window.overlayVisualOffsets[elementId];
+                                    gsap.to(element, {
+                                        x: result.x + offset.x,
+                                        y: result.y + offset.y,
+                                        duration: 0.4,
+                                        ease: "power2.out"
+                                    });
+                                }
+                            });
+                            
+                            console.log("🎬 Animating to:", result.x.toFixed(1), result.y.toFixed(1));
+                            if (result.snapped) {
+                                console.log("  🔄 Movement was limited by boundary");
+                            }
+                            console.log("✅ Pan right complete");
+                            
+                            return result;
+                        };
+                        
+                        window.panUp = function(amount) {
+                            if (!window.panSystemReady) {
+                                console.log("❌ Pan system not ready");
+                                return;
+                            }
+                            
+                            amount = amount || 200;
+                            var currentX = window.backgroundVisualRef.x;
+                            var currentY = window.backgroundVisualRef.y;
+                            var newY = currentY + amount;
+                            
+                            console.log("🔵 PAN UP:", amount + "px");
+                            console.log("  From:", currentX.toFixed(1), currentY.toFixed(1));
+                            console.log("  Requested:", currentX.toFixed(1), newY.toFixed(1));
+                            
+                            // Check boundaries first
+                            var result = window.panWithSnapBack(currentX, newY, "up", false);
+                            
+                            console.log("  Final target:", result.x.toFixed(1), result.y.toFixed(1));
+                            
+                            // Update reference immediately
+                            window.backgroundVisualRef.x = result.x;
+                            window.backgroundVisualRef.y = result.y;
+                            
+                            // Animate to final position (whether snapped or not)
+                            var backgroundImage = document.getElementById("uniqueDomId-102");
+                            gsap.to(backgroundImage, {
+                                x: result.x,
+                                y: result.y,
+                                duration: 0.4,
+                                ease: "power2.out"
+                            });
+                            
+                            // Animate overlay elements
+                            Object.keys(window.overlayVisualOffsets).forEach(function(elementId) {
+                                var element = document.querySelector("[data-model-id='" + elementId + "']");
+                                if (element) {
+                                    var offset = window.overlayVisualOffsets[elementId];
+                                    gsap.to(element, {
+                                        x: result.x + offset.x,
+                                        y: result.y + offset.y,
+                                        duration: 0.4,
+                                        ease: "power2.out"
+                                    });
+                                }
+                            });
+                            
+                            console.log("🎬 Animating to:", result.x.toFixed(1), result.y.toFixed(1));
+                            if (result.snapped) {
+                                console.log("  🔄 Movement was limited by boundary");
+                            }
+                            console.log("✅ Pan up complete");
+                            
+                            return result;
+                        };
+                        
+                        window.panDown = function(amount) {
+                            if (!window.panSystemReady) {
+                                console.log("❌ Pan system not ready");
+                                return;
+                            }
+                            
+                            amount = amount || 200;
+                            var currentX = window.backgroundVisualRef.x;
+                            var currentY = window.backgroundVisualRef.y;
+                            var newY = currentY - amount;
+                            
+                            console.log("🔵 PAN DOWN:", amount + "px");
+                            console.log("  From:", currentX.toFixed(1), currentY.toFixed(1));
+                            console.log("  Requested:", currentX.toFixed(1), newY.toFixed(1));
+                            
+                            // Check boundaries first
+                            var result = window.panWithSnapBack(currentX, newY, "down", false);
+                            
+                            console.log("  Final target:", result.x.toFixed(1), result.y.toFixed(1));
+                            
+                            // Update reference immediately
+                            window.backgroundVisualRef.x = result.x;
+                            window.backgroundVisualRef.y = result.y;
+                            
+                            // Animate to final position (whether snapped or not)
+                            var backgroundImage = document.getElementById("uniqueDomId-102");
+                            gsap.to(backgroundImage, {
+                                x: result.x,
+                                y: result.y,
+                                duration: 0.4,
+                                ease: "power2.out"
+                            });
+                            
+                            // Animate overlay elements
+                            Object.keys(window.overlayVisualOffsets).forEach(function(elementId) {
+                                var element = document.querySelector("[data-model-id='" + elementId + "']");
+                                if (element) {
+                                    var offset = window.overlayVisualOffsets[elementId];
+                                    gsap.to(element, {
+                                        x: result.x + offset.x,
+                                        y: result.y + offset.y,
+                                        duration: 0.4,
+                                        ease: "power2.out"
+                                    });
+                                }
+                            });
+                            
+                            console.log("🎬 Animating to:", result.x.toFixed(1), result.y.toFixed(1));
+                            if (result.snapped) {
+                                console.log("  🔄 Movement was limited by boundary");
+                            }
+                            console.log("✅ Pan down complete");
+                            
+                            return result;
+                        };
+                        
+                        // ----------------------------------------
+                        // GENERAL PURPOSE PAN FUNCTION
+                        // ----------------------------------------
+                        
+                        window.panTo = function(deltaX, deltaY, animate) {
+                            if (!window.panSystemReady) {
+                                console.log("❌ Pan system not ready");
+                                return;
+                            }
+                            
+                            if (animate === undefined) animate = true;
+                            
+                            var currentX = window.backgroundVisualRef.x;
+                            var currentY = window.backgroundVisualRef.y;
+                            var newX = currentX + deltaX;
+                            var newY = currentY + deltaY;
+                            
+                            console.log("🔵 PAN TO:", deltaX.toFixed(1), deltaY.toFixed(1));
+                            console.log("  From:", currentX.toFixed(1), currentY.toFixed(1));
+                            console.log("  Requested:", newX.toFixed(1), newY.toFixed(1));
+                            
+                            // Check boundaries first
+                            var result = window.panWithSnapBack(newX, newY, "general", false);
+                            
+                            console.log("  Final target:", result.x.toFixed(1), result.y.toFixed(1));
+                            
+                            // Update reference immediately
+                            window.backgroundVisualRef.x = result.x;
+                            window.backgroundVisualRef.y = result.y;
+                            
+                            // Apply the position (animated or instant)
+                            var backgroundImage = document.getElementById("uniqueDomId-102");
+                            if (animate) {
+                                gsap.to(backgroundImage, {
+                                    x: result.x,
+                                    y: result.y,
+                                    duration: 0.4,
+                                    ease: "power2.out"
+                                });
+                            } else {
+                                gsap.set(backgroundImage, {
+                                    x: result.x,
+                                    y: result.y
+                                });
+                            }
+                            
+                            // Apply to overlay elements
+                            Object.keys(window.overlayVisualOffsets).forEach(function(elementId) {
+                                var element = document.querySelector("[data-model-id='" + elementId + "']");
+                                if (element) {
+                                    var offset = window.overlayVisualOffsets[elementId];
+                                    if (animate) {
+                                        gsap.to(element, {
+                                            x: result.x + offset.x,
+                                            y: result.y + offset.y,
+                                            duration: 0.4,
+                                            ease: "power2.out"
+                                        });
+                                    } else {
+                                        gsap.set(element, {
+                                            x: result.x + offset.x,
+                                            y: result.y + offset.y
+                                        });
+                                    }
+                                }
+                            });
+                            
+                            if (animate) {
+                                console.log("🎬 Animating to:", result.x.toFixed(1), result.y.toFixed(1));
+                            } else {
+                                console.log("⚡ Instant move to:", result.x.toFixed(1), result.y.toFixed(1));
+                            }
+                            
+                            if (result.snapped) {
+                                console.log("  🔄 Movement was limited by boundary");
+                            }
+                            console.log("✅ Pan to complete");
+                            
+                            return result;
+                        };
+                        
+                        // Enable pan system
+                        window.panSystemReady = true;
+                        window.isZoomedIn = true;
+                        
+                        console.log("✅ ZOOM AND PAN SYSTEM INITIALIZED!");
+                        console.log("🧪 RUN DIAGNOSTIC: window.visualBoundaryTest()");
+                        console.log("🔧 THEN FIX: window.autoFixBoundaries()");
+                        console.log("💡 Available functions:");
+                        console.log("   window.panLeft(amount) - Smooth left pan");
+                        console.log("   window.panRight(amount) - Smooth right pan");
+                        console.log("   window.panUp(amount) - Smooth up pan");
+                        console.log("   window.panDown(amount) - Smooth down pan");
+                        console.log("   window.panTo(deltaX, deltaY) - Custom movement");
+                        console.log("   window.visualBoundaryTest() - Test visual boundaries");
+                        console.log("   window.autoFixBoundaries() - Apply automatic corrections");
+                        
+                    }, 300); // Wait 300ms after zoom animation completes
+                    
+                }, 100); // Initial setup delay
+            }
+        });
+    }
+});
+
+console.log("🎯 COMPLETE zoom system with VISUAL DIAGNOSTIC initialized");

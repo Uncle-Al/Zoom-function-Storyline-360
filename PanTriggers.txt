@@ -1,0 +1,395 @@
+// FIXED PAN LEFT TRIGGER
+(function() {
+    function getMaxPanDistance(direction, backgroundElement) {
+        if (!backgroundElement) return 0;
+        
+        var bgBounds = backgroundElement.getBoundingClientRect();
+        var designWidth = 1150;
+        var designHeight = 645;
+        
+        // Scaled image dimensions (2x zoom)
+        var scaledImageWidth = 1920 * 2;   // 3840px
+        var scaledImageHeight = 1032 * 2;  // 2064px
+        
+        // Current zoom target position (42% from left, 3% from top of scaled image)
+        var zoomCenterX = scaledImageWidth * 0.4191304347826087;   // 1612.8px
+        var zoomCenterY = scaledImageHeight * 0.03255813765440228; // 61.9px
+        
+        // Calculate current visible area on scaled image
+        var currentLeftPixel = zoomCenterX - (designWidth / 2);   // 1037.8
+        var currentRightPixel = zoomCenterX + (designWidth / 2);  // 2187.8
+        var currentTopPixel = zoomCenterY - (designHeight / 2);   // -260.6
+        var currentBottomPixel = zoomCenterY + (designHeight / 2); // 384.4
+        
+        // Calculate available pan distances from current position
+        var maxDistance = 0;
+        
+        switch(direction) {
+            case 'left':
+                maxDistance = Math.max(0, currentLeftPixel);
+                break;
+            case 'right':
+                maxDistance = Math.max(0, scaledImageWidth - currentRightPixel);
+                break;
+            case 'up':
+                maxDistance = Math.max(0, currentTopPixel);
+                break;
+            case 'down':
+                maxDistance = Math.max(0, scaledImageHeight - currentBottomPixel);
+                break;
+        }
+        
+        console.log(`=== ${direction.toUpperCase()} BOUNDARY CALCULATION ===`);
+        console.log(`Background: left=${bgBounds.left.toFixed(1)}, top=${bgBounds.top.toFixed(1)}, right=${bgBounds.right.toFixed(1)}, bottom=${bgBounds.bottom.toFixed(1)}`);
+        console.log(`Scaled Image: ${scaledImageWidth}x${scaledImageHeight}, Viewport: ${designWidth}x${designHeight}`);
+        console.log(`Current position on scaled image - Center: (${zoomCenterX.toFixed(1)}, ${zoomCenterY.toFixed(1)})`);
+        console.log(`Current visible area: left=${currentLeftPixel.toFixed(1)}, top=${currentTopPixel.toFixed(1)}, right=${currentRightPixel.toFixed(1)}, bottom=${currentBottomPixel.toFixed(1)}`);
+        console.log(`Max distance available: ${maxDistance.toFixed(1)}px`);
+        
+        return maxDistance;
+    }
+
+    console.log("Starting pan left");
+    
+    if (!window.isZoomedIn) {
+        console.log("Not zoomed in, ignoring pan command");
+        return;
+    }
+    
+    var backgroundImage = document.getElementById("uniqueDomId-102");
+    var highlightRect = document.querySelector("[data-model-id='5jf3JHy0VlX']");
+    var pointingHand = document.querySelector("[data-model-id='5q7G4oanuGO']");
+    var hotspot = document.querySelector("[data-model-id='5uoiFmgQwiu']");
+    
+    var requestedDistance = 200;
+    var maxDistance = getMaxPanDistance('left', backgroundImage);
+    var actualDistance = Math.min(requestedDistance, maxDistance);
+    
+    actualDistance = Math.round(actualDistance * 100) / 100;
+    
+    console.log(`Pan left: requested=${requestedDistance}, max=${maxDistance.toFixed(1)}, actual=${actualDistance.toFixed(1)}`);
+    
+    if (actualDistance <= 0.01) {
+        console.log("Cannot pan left further - at boundary");
+        return;
+    }
+    
+    var duration = 0.5;
+    var tl = gsap.timeline({
+        onComplete: function() {
+            console.log("Pan left complete");
+        }
+    });
+    
+    var allElements = [backgroundImage, highlightRect, pointingHand, hotspot];
+    allElements.forEach(function(element) {
+        if (element) {
+            tl.to(element, {
+                x: "+=" + actualDistance,
+                duration: duration,
+                ease: "power2.out"
+            }, 0);
+        }
+    });
+    
+    tl.play();
+})();
+
+// FIXED PAN RIGHT TRIGGER
+(function() {
+    function getMaxPanDistance(direction, backgroundElement) {
+        if (!backgroundElement) return 0;
+        
+        var bgBounds = backgroundElement.getBoundingClientRect();
+        var designWidth = 1150;
+        var designHeight = 645;
+        
+        // Scaled image dimensions (2x zoom)
+        var scaledImageWidth = 1920 * 2;   // 3840px
+        var scaledImageHeight = 1032 * 2;  // 2064px
+        
+        // Current zoom target position (42% from left, 3% from top of scaled image)
+        var zoomCenterX = scaledImageWidth * 0.4191304347826087;   // 1612.8px
+        var zoomCenterY = scaledImageHeight * 0.03255813765440228; // 61.9px
+        
+        // Calculate current visible area on scaled image
+        var currentLeftPixel = zoomCenterX - (designWidth / 2);   // 1037.8
+        var currentRightPixel = zoomCenterX + (designWidth / 2);  // 2187.8
+        var currentTopPixel = zoomCenterY - (designHeight / 2);   // -260.6
+        var currentBottomPixel = zoomCenterY + (designHeight / 2); // 384.4
+        
+        // Calculate available pan distances from current position
+        var maxDistance = 0;
+        
+        switch(direction) {
+            case 'left':
+                maxDistance = Math.max(0, currentLeftPixel);
+                break;
+            case 'right':
+                maxDistance = Math.max(0, scaledImageWidth - currentRightPixel);
+                break;
+            case 'up':
+                maxDistance = Math.max(0, currentTopPixel);
+                break;
+            case 'down':
+                maxDistance = Math.max(0, scaledImageHeight - currentBottomPixel);
+                break;
+        }
+        
+        console.log(`=== ${direction.toUpperCase()} BOUNDARY CALCULATION ===`);
+        console.log(`Background: left=${bgBounds.left.toFixed(1)}, top=${bgBounds.top.toFixed(1)}, right=${bgBounds.right.toFixed(1)}, bottom=${bgBounds.bottom.toFixed(1)}`);
+        console.log(`Scaled Image: ${scaledImageWidth}x${scaledImageHeight}, Viewport: ${designWidth}x${designHeight}`);
+        console.log(`Current position on scaled image - Center: (${zoomCenterX.toFixed(1)}, ${zoomCenterY.toFixed(1)})`);
+        console.log(`Current visible area: left=${currentLeftPixel.toFixed(1)}, top=${currentTopPixel.toFixed(1)}, right=${currentRightPixel.toFixed(1)}, bottom=${currentBottomPixel.toFixed(1)}`);
+        console.log(`Max distance available: ${maxDistance.toFixed(1)}px`);
+        
+        return maxDistance;
+    }
+
+    console.log("Starting pan right");
+    
+    if (!window.isZoomedIn) {
+        console.log("Not zoomed in, ignoring pan command");
+        return;
+    }
+    
+    var backgroundImage = document.getElementById("uniqueDomId-102");
+    var highlightRect = document.querySelector("[data-model-id='5jf3JHy0VlX']");
+    var pointingHand = document.querySelector("[data-model-id='5q7G4oanuGO']");
+    var hotspot = document.querySelector("[data-model-id='5uoiFmgQwiu']");
+    
+    var requestedDistance = 200;
+    var maxDistance = getMaxPanDistance('right', backgroundImage);
+    var actualDistance = Math.min(requestedDistance, maxDistance);
+    
+    actualDistance = Math.round(actualDistance * 100) / 100;
+    
+    console.log(`Pan right: requested=${requestedDistance}, max=${maxDistance.toFixed(1)}, actual=${actualDistance.toFixed(1)}`);
+    
+    if (actualDistance <= 0.01) {
+        console.log("Cannot pan right further - at boundary");
+        return;
+    }
+    
+    var duration = 0.5;
+    var tl = gsap.timeline({
+        onComplete: function() {
+            console.log("Pan right complete");
+        }
+    });
+    
+    var allElements = [backgroundImage, highlightRect, pointingHand, hotspot];
+    allElements.forEach(function(element) {
+        if (element) {
+            tl.to(element, {
+                x: "-=" + actualDistance,
+                duration: duration,
+                ease: "power2.out"
+            }, 0);
+        }
+    });
+    
+    tl.play();
+})();
+
+// FIXED PAN DOWN TRIGGER
+(function() {
+    function getMaxPanDistance(direction, backgroundElement) {
+        if (!backgroundElement) return 0;
+        
+        var bgBounds = backgroundElement.getBoundingClientRect();
+        var designWidth = 1150;
+        var designHeight = 645;
+        
+        // Scaled image dimensions (2x zoom)
+        var scaledImageWidth = 1920 * 2;   // 3840px
+        var scaledImageHeight = 1032 * 2;  // 2064px
+        
+        // Current zoom target position (42% from left, 3% from top of scaled image)
+        var zoomCenterX = scaledImageWidth * 0.4191304347826087;   // 1612.8px
+        var zoomCenterY = scaledImageHeight * 0.03255813765440228; // 61.9px
+        
+        // Calculate current visible area on scaled image
+        var currentLeftPixel = zoomCenterX - (designWidth / 2);   // 1037.8
+        var currentRightPixel = zoomCenterX + (designWidth / 2);  // 2187.8
+        var currentTopPixel = zoomCenterY - (designHeight / 2);   // -260.6
+        var currentBottomPixel = zoomCenterY + (designHeight / 2); // 384.4
+        
+        // Calculate available pan distances from current position
+        var maxDistance = 0;
+        
+        switch(direction) {
+            case 'left':
+                maxDistance = Math.max(0, currentLeftPixel);
+                break;
+            case 'right':
+                maxDistance = Math.max(0, scaledImageWidth - currentRightPixel);
+                break;
+            case 'up':
+                maxDistance = Math.max(0, currentTopPixel);
+                break;
+            case 'down':
+                maxDistance = Math.max(0, scaledImageHeight - currentBottomPixel);
+                break;
+        }
+        
+        console.log(`=== ${direction.toUpperCase()} BOUNDARY CALCULATION ===`);
+        console.log(`Background: left=${bgBounds.left.toFixed(1)}, top=${bgBounds.top.toFixed(1)}, right=${bgBounds.right.toFixed(1)}, bottom=${bgBounds.bottom.toFixed(1)}`);
+        console.log(`Scaled Image: ${scaledImageWidth}x${scaledImageHeight}, Viewport: ${designWidth}x${designHeight}`);
+        console.log(`Current position on scaled image - Center: (${zoomCenterX.toFixed(1)}, ${zoomCenterY.toFixed(1)})`);
+        console.log(`Current visible area: left=${currentLeftPixel.toFixed(1)}, top=${currentTopPixel.toFixed(1)}, right=${currentRightPixel.toFixed(1)}, bottom=${currentBottomPixel.toFixed(1)}`);
+        console.log(`Max distance available: ${maxDistance.toFixed(1)}px`);
+        
+        return maxDistance;
+    }
+
+    console.log("Starting pan down");
+    
+    if (!window.isZoomedIn) {
+        console.log("Not zoomed in, ignoring pan command");
+        return;
+    }
+    
+    var backgroundImage = document.getElementById("uniqueDomId-102");
+    var highlightRect = document.querySelector("[data-model-id='5jf3JHy0VlX']");
+    var pointingHand = document.querySelector("[data-model-id='5q7G4oanuGO']");
+    var hotspot = document.querySelector("[data-model-id='5uoiFmgQwiu']");
+    
+    var requestedDistance = 200;
+    var maxDistance = getMaxPanDistance('down', backgroundImage);
+    var actualDistance = Math.min(requestedDistance, maxDistance);
+    
+    actualDistance = Math.round(actualDistance * 100) / 100;
+    
+    console.log(`Pan down: requested=${requestedDistance}, max=${maxDistance.toFixed(1)}, actual=${actualDistance.toFixed(1)}`);
+    
+    if (actualDistance <= 0.01) {
+        console.log("Cannot pan down further - at boundary");
+        return;
+    }
+    
+    var duration = 0.5;
+    var tl = gsap.timeline({
+        onComplete: function() {
+            console.log("Pan down complete");
+        }
+    });
+    
+    var allElements = [backgroundImage, highlightRect, pointingHand, hotspot];
+    allElements.forEach(function(element) {
+        if (element) {
+            tl.to(element, {
+                y: "-=" + actualDistance,
+                duration: duration,
+                ease: "power2.out"
+            }, 0);
+        }
+    });
+    
+    tl.play();
+})();
+
+// FIXED PAN UP TRIGGER
+(function() {
+    function getMaxPanDistance(direction, backgroundElement) {
+        if (!backgroundElement) return 0;
+        
+        var bgBounds = backgroundElement.getBoundingClientRect();
+        var designWidth = 1150;   // Viewport width
+        var designHeight = 645;   // Viewport height
+        
+        // Scaled image dimensions (2x zoom)
+        var scaledImageWidth = 1920 * 2;   // 3840px
+        var scaledImageHeight = 1032 * 2;  // 2064px
+        
+        // Current zoom target position (42% from left, 3% from top of scaled image)
+        var zoomCenterX = scaledImageWidth * 0.4191304347826087;   // 1612.8px
+        var zoomCenterY = scaledImageHeight * 0.03255813765440228; // 61.9px
+        
+        // Calculate current visible area on scaled image
+        var currentLeftPixel = zoomCenterX - (designWidth / 2);   // 1612.8 - 575 = 1037.8
+        var currentRightPixel = zoomCenterX + (designWidth / 2);  // 1612.8 + 575 = 2187.8
+        var currentTopPixel = zoomCenterY - (designHeight / 2);   // 61.9 - 322.5 = -260.6
+        var currentBottomPixel = zoomCenterY + (designHeight / 2); // 61.9 + 322.5 = 384.4
+        
+        // Calculate available pan distances from current position
+        var maxDistance = 0;
+        
+        switch(direction) {
+            case 'left':
+                // Can pan left until we reach pixel 0 of scaled image
+                maxDistance = Math.max(0, currentLeftPixel);  // 1037.8px available
+                break;
+                
+            case 'right':
+                // Can pan right until we reach pixel 3840 of scaled image
+                maxDistance = Math.max(0, scaledImageWidth - currentRightPixel);  // 1652.2px available
+                break;
+                
+            case 'up':
+                // Can pan up until we reach pixel 0 of scaled image
+                maxDistance = Math.max(0, currentTopPixel);  // 0px if already above, or actual distance
+                break;
+                
+            case 'down':
+                // Can pan down until we reach pixel 2064 of scaled image
+                maxDistance = Math.max(0, scaledImageHeight - currentBottomPixel);  // 1679.6px available
+                break;
+        }
+        
+        console.log(`=== ${direction.toUpperCase()} BOUNDARY CALCULATION ===`);
+        console.log(`Background: left=${bgBounds.left.toFixed(1)}, top=${bgBounds.top.toFixed(1)}, right=${bgBounds.right.toFixed(1)}, bottom=${bgBounds.bottom.toFixed(1)}`);
+        console.log(`Scaled Image: ${scaledImageWidth}x${scaledImageHeight}, Viewport: ${designWidth}x${designHeight}`);
+        console.log(`Current position on scaled image - Center: (${zoomCenterX.toFixed(1)}, ${zoomCenterY.toFixed(1)})`);
+        console.log(`Current visible area: left=${currentLeftPixel.toFixed(1)}, top=${currentTopPixel.toFixed(1)}, right=${currentRightPixel.toFixed(1)}, bottom=${currentBottomPixel.toFixed(1)}`);
+        console.log(`Max distance available: ${maxDistance.toFixed(1)}px`);
+        
+        return maxDistance;
+    }
+
+    console.log("Starting pan up");
+    
+    if (!window.isZoomedIn) {
+        console.log("Not zoomed in, ignoring pan command");
+        return;
+    }
+    
+    var backgroundImage = document.getElementById("uniqueDomId-102");
+    var highlightRect = document.querySelector("[data-model-id='5jf3JHy0VlX']");
+    var pointingHand = document.querySelector("[data-model-id='5q7G4oanuGO']");
+    var hotspot = document.querySelector("[data-model-id='5uoiFmgQwiu']");
+    
+    var requestedDistance = 200;
+    var maxDistance = getMaxPanDistance('up', backgroundImage);
+    var actualDistance = Math.min(requestedDistance, maxDistance);
+    
+    actualDistance = Math.round(actualDistance * 100) / 100;
+    
+    console.log(`Pan up: requested=${requestedDistance}, max=${maxDistance.toFixed(1)}, actual=${actualDistance.toFixed(1)}`);
+    
+    if (actualDistance <= 0.01) {  // Very small threshold for precise boundary detection
+        console.log("Cannot pan up further - at boundary");
+        return;
+    }
+    
+    var duration = 0.5;
+    var tl = gsap.timeline({
+        onComplete: function() {
+            console.log("Pan up complete");
+        }
+    });
+    
+    // Simple working synchronization approach
+    var allElements = [backgroundImage, highlightRect, pointingHand, hotspot];
+    allElements.forEach(function(element) {
+        if (element) {
+            tl.to(element, {
+                y: "+=" + actualDistance,
+                duration: duration,
+                ease: "power2.out"
+            }, 0);
+        }
+    });
+    
+    tl.play();
+})();
